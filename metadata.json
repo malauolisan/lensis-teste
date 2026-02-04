@@ -1,0 +1,8 @@
+{
+  "name": "Lensis: Ampliando seu Conhecimento",
+  "description": "Plataforma avançada de avaliação baseada na Teoria de Resposta ao Item (TRI) com inteligência analítica para gestão educacional.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
