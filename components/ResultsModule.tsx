@@ -89,7 +89,8 @@ const ResultsModule: React.FC<ResultsModuleProps> = ({ user, attempts, exams, us
         <div className="bg-white p-10 rounded-[3rem] border border-slate-100 shadow-sm">
             <h3 className="text-xl font-black text-[#2C1A1A] italic uppercase tracking-tighter mb-8 flex items-center gap-3"><Bookmark className="text-[#F39200]" /> Desempenho por Habilidade</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {Object.entries(descriptorPerformance).map(([code, data]) => {
+                {/* FIX: Cast the result of Object.entries to the correct type to avoid `data` being inferred as `unknown`. */}
+                {(Object.entries(descriptorPerformance) as [string, { correct: number; total: number; questions: any[] }][]).map(([code, data]) => {
                     const percentage = (data.correct / data.total) * 100;
                     return (
                         <div key={code} className="bg-slate-50/70 border border-slate-100 rounded-2xl p-6">

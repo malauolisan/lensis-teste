@@ -2,7 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, UserRole, Exam, Descriptor, School, Class, ExamAttempt } from './types';
 import { supabase } from './services/supabaseClient';
-import { INITIAL_BNCC_DESCRIPTORS, MOCK_EXAMS, MOCK_USERS, MOCK_CLASSES, MOCK_SCHOOLS } from './constants';
+import { INITIAL_BNCC_DESCRIPTORS, MOCK_EXAMS, MOCK_QUESTIONS } from './constants';
 import Layout from './components/Layout';
 import Dashboard from './components/Dashboard';
 import QuestionBank from './components/QuestionBank';
@@ -18,8 +18,8 @@ import SettingsModule from './components/SettingsModule';
 import ResultsModule from './components/ResultsModule';
 import BrandingModule from './components/BrandingModule';
 import { 
-  GraduationCap, ChevronRight, Lock, Sparkles, Users, Building2, 
-  ArrowLeft, KeyRound, User as UserIcon, Loader2, AlertCircle 
+  GraduationCap, ChevronRight, Sparkles, Users, Building2, 
+  ArrowLeft, Loader2, AlertCircle 
 } from 'lucide-react';
 
 const App: React.FC = () => {
@@ -34,21 +34,48 @@ const App: React.FC = () => {
   const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState('');
 
-  // Estados de Dados (Iniciam vazios para carregar do banco)
-  const [allExams, setAllExams] = useState<Exam[]>(MOCK_EXAMS);
-  const [schools, setSchools] = useState<School[]>(MOCK_SCHOOLS);
-  const [classes, setClasses] = useState<Class[]>(MOCK_CLASSES);
+  // Estados de Dados (Agora vêm do Supabase)
+  const [allExams, setAllExams] = useState<Exam[]>(MOCK_EXAMS); // Manter mockado por simplicidade
+  const [schools, setSchools] = useState<School[]>([]);
+  const [classes, setClasses] = useState<Class[]>([]);
   const [bnccDescriptors, setBnccDescriptors] = useState<Record<string, Descriptor[]>>(INITIAL_BNCC_DESCRIPTORS);
   const [examAttempts, setExamAttempts] = useState<ExamAttempt[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
 
   useEffect(() => {
     const initApp = async () => {
       setLoading(true);
       try {
-        // Simulating data loading
-        // In a real app, you would fetch from Supabase here
+        const { data: usersData, error: usersError } = await supabase.from('users').select('*');
+        if (usersError) throw usersError;
+        setUsers(usersData || []);
+        
+        const { data: schoolsData, error: schoolsError } = await supabase.from('schools').select('*');
+        if (schoolsError) throw schoolsError;
+        setSchools(schoolsData || []);
+
+        const { data: classesData, error: classesError } = await supabase.from('classes').select('*');
+        if (classesError) throw classesError;
+        setClasses(classesData || []);
+
+        const { data: attemptsData, error: attemptsError } = await supabase.from('exam_attempts').select('*');
+        if (attemptsError) throw attemptsError;
+        // Ajuste de snake_case para camelCase
+        setExamAttempts(attemptsData?.map(a => ({
+          ...a,
+          examId: a.exam_id,
+          studentId: a.student_id,
+          schoolId: a.school_id,
+          classId: a.class_id,
+          scoreTRI: a.score_tri,
+          correctCount: a.correct_count,
+          completedAt: a.completed_at,
+          timeTakenSeconds: a.time_taken_seconds
+        })) || []);
+
       } catch (err) {
         console.error("Erro na inicialização Lensis:", err);
+        setLoginError("Falha ao conectar com o banco de dados.");
       } finally {
         setLoading(false);
       }
@@ -56,34 +83,88 @@ const App: React.FC = () => {
 
     initApp();
   }, []);
+
+  const refetchAllData = async () => {
+      // Função para recarregar todos os dados após uma mutação
+      const { data: usersData } = await supabase.from('users').select('*');
+      setUsers(usersData || []);
+      const { data: schoolsData } = await supabase.from('schools').select('*');
+      setSchools(schoolsData || []);
+      const { data: classesData } = await supabase.from('classes').select('*');
+      setClasses(classesData || []);
+  };
   
-  const handleUpdateSchool = (updatedSchool: School) => {
-    setSchools(prevSchools => 
-      prevSchools.map(s => s.id === updatedSchool.id ? updatedSchool : s)
-    );
+  const handleUpdateSchool = async (updatedSchool: School) => {
+    const { data, error } = await supabase
+      .from('schools')
+      .update({ name: updatedSchool.name, city: updatedSchool.city, logoUrl: updatedSchool.logoUrl })
+      .eq('id', updatedSchool.id);
+    if (!error) {
+      setSchools(prev => prev.map(s => s.id === updatedSchool.id ? updatedSchool : s));
+    }
   };
 
+  const handleSaveClass = async (updatedClass: Class) => {
+    const classToSave = {
+      id: updatedClass.id,
+      name: updatedClass.name,
+      school_id: updatedClass.schoolId,
+      grade: updatedClass.grade,
+      shift: updatedClass.shift,
+      teacher_ids: updatedClass.teacherIds,
+      student_ids: updatedClass.studentIds
+    };
+    const { data, error } = await supabase.from('classes').upsert(classToSave);
+    if (!error) {
+       await refetchAllData();
+    }
+  };
+
+  const handleDeleteClass = async (id: string) => {
+     const { error } = await supabase.from('classes').delete().eq('id', id);
+     if (!error) {
+       setClasses(prev => prev.filter(c => c.id !== id));
+     }
+  };
+  
   const handleTryLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
+    setLoading(true);
 
-    const foundUser = MOCK_USERS.find(
-      u => u.registration === registrationInput && u.role === loginRole
-    );
-    
-    if (foundUser) {
-      if (foundUser.password === passwordInput) {
-        setUser(foundUser);
-        setLoginRole(null);
-        setActiveTab('dashboard');
-        setRegistrationInput('');
-        setPasswordInput('');
-      } else {
-        setLoginError('Senha incorreta. Verifique suas credenciais.');
-      }
-    } else {
+    const { data: foundUser, error } = await supabase
+      .from('users')
+      .select('*')
+      .eq('registration', registrationInput)
+      .eq('role', loginRole)
+      .single();
+
+    if (error || !foundUser) {
       setLoginError('Matrícula ou perfil não identificado no sistema.');
+      setLoading(false);
+      return;
     }
+    
+    if (foundUser.password === passwordInput) {
+      // Ajuste de snake_case para camelCase ao logar
+      setUser({
+        ...foundUser,
+        schoolId: foundUser.school_id,
+        classId: foundUser.class_id,
+        gradeLevel: foundUser.grade_level,
+        schoolIds: foundUser.school_ids,
+        classIds: foundUser.class_ids,
+        gradeLevels: foundUser.grade_levels,
+        biometricId: foundUser.biometric_id,
+      });
+      setLoginRole(null);
+      setActiveTab('dashboard');
+      setRegistrationInput('');
+      setPasswordInput('');
+    } else {
+      setLoginError('Senha incorreta. Verifique suas credenciais.');
+    }
+    setLoading(false);
   };
 
   const handleLogout = async () => {
@@ -92,38 +173,61 @@ const App: React.FC = () => {
     setTakingExam(null);
   };
 
-  const handlePasswordChange = (newPassword: string) => {
+  const handlePasswordChange = async (newPassword: string) => {
     if (!user) return;
-    const updatedUser = { ...user, password: newPassword };
-    setUser(updatedUser);
+    const { data, error } = await supabase
+      .from('users')
+      .update({ password: newPassword })
+      .eq('id', user.id)
+      .select()
+      .single();
+
+    if (data) {
+      setUser({ ...user, password: newPassword });
+    }
   };
 
-  const handleFinishExam = (scoreTRI: number, correctCount: number, responses: number[], timeTakenSeconds: number) => {
+  const handleFinishExam = async (scoreTRI: number, correctCount: number, responses: number[], timeTakenSeconds: number) => {
     if (user && takingExam) {
-      const attempt: ExamAttempt = {
+      const attemptToSave = {
         id: `att-${Date.now()}`,
-        examId: takingExam.id,
-        studentId: user.id,
-        schoolId: user.schoolId || '',
-        classId: user.classId || '',
+        exam_id: takingExam.id,
+        student_id: user.id,
+        school_id: user.schoolId || '',
+        class_id: user.classId || '',
         responses,
-        scoreTRI,
-        correctCount,
-        completedAt: new Date().toISOString(),
-        timeTakenSeconds
+        score_tri: scoreTRI,
+        correct_count: correctCount,
+        completed_at: new Date().toISOString(),
+        time_taken_seconds: timeTakenSeconds
       };
-      setExamAttempts(prev => [...prev, attempt]);
+
+      const { data, error } = await supabase.from('exam_attempts').insert(attemptToSave);
+      
+      if (!error) {
+        const newAttempt: ExamAttempt = {
+          id: attemptToSave.id,
+          examId: attemptToSave.exam_id,
+          studentId: attemptToSave.student_id,
+          schoolId: attemptToSave.school_id,
+          classId: attemptToSave.class_id,
+          responses, scoreTRI, correctCount,
+          completedAt: attemptToSave.completed_at,
+          timeTakenSeconds,
+        };
+        setExamAttempts(prev => [...prev, newAttempt]);
+      }
       setTakingExam(null);
       setActiveTab('results');
     }
   };
 
-  if (loading) {
+  if (loading && !user) {
     return (
       <div className="min-h-screen bg-[#2C1A1A] flex items-center justify-center">
         <div className="flex flex-col items-center gap-6">
           <Loader2 className="w-16 h-16 text-[#B31B21] animate-spin" />
-          <p className="text-white/40 font-black uppercase tracking-[0.3em] text-[10px]">Lensis: Sincronizando com o Banco Central</p>
+          <p className="text-white/40 font-black uppercase tracking-[0.3em] text-[10px]">Lensis: Conectando ao Banco de Dados</p>
         </div>
       </div>
     );
@@ -208,7 +312,9 @@ const App: React.FC = () => {
                     </div>
                   </div>
                   {loginError && <div className="p-4 bg-red-50 rounded-xl text-red-600 font-black text-xs uppercase flex items-center gap-2"><AlertCircle className="w-4 h-4"/> {loginError}</div>}
-                  <button type="submit" className="w-full py-5 bg-[#B31B21] text-white font-black rounded-[1.75rem] shadow-2xl uppercase tracking-widest italic">Acessar Lensis</button>
+                  <button type="submit" className="w-full py-5 bg-[#B31B21] text-white font-black rounded-[1.75rem] shadow-2xl uppercase tracking-widest italic disabled:opacity-50 flex items-center justify-center" disabled={loading}>
+                    {loading ? <Loader2 className="w-6 h-6 animate-spin"/> : 'Acessar Lensis'}
+                  </button>
                 </form>
               </div>
             )}
@@ -220,13 +326,12 @@ const App: React.FC = () => {
 
   // APP LOGADO - GARANTIDO QUE USER NÃO É NULO
   return (
-    // FIX: Pass schools prop to Layout component
     <Layout user={user} onLogout={handleLogout} activeTab={activeTab} setActiveTab={setActiveTab} schools={schools}>
       {takingExam ? (
         <StudentExam exam={takingExam} onFinish={handleFinishExam} schools={schools} />
       ) : (
         <>
-          {activeTab === 'dashboard' && <Dashboard user={user} attempts={examAttempts} schools={schools} classes={classes} users={MOCK_USERS} />}
+          {activeTab === 'dashboard' && <Dashboard user={user} attempts={examAttempts} schools={schools} classes={classes} users={users} />}
           {activeTab === 'planning' && <PlanningModule user={user} schools={schools} classes={classes} bnccDescriptors={bnccDescriptors} />}
           {activeTab === 'exams' && (
              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -238,13 +343,22 @@ const App: React.FC = () => {
                 ))}
              </div>
           )}
-          {activeTab === 'results' && <ResultsModule user={user} attempts={examAttempts} exams={allExams} users={MOCK_USERS} classes={classes} />}
+          {activeTab === 'results' && <ResultsModule user={user} attempts={examAttempts} exams={allExams} users={users} classes={classes} />}
           {activeTab === 'create-exam' && <CreateExam user={user} onCreated={e => setAllExams([...allExams, e])} />}
           {activeTab === 'questions' && <QuestionBank user={user} globalDescriptors={bnccDescriptors} />}
           {activeTab === 'branding' && <BrandingModule user={user} schools={schools} onUpdateSchool={handleUpdateSchool} />}
           {activeTab === 'descriptors' && <DescriptorManagement descriptors={bnccDescriptors} onSave={()=>{}} onDelete={()=>{}} />}
           {activeTab === 'schools' && <SchoolManagement schools={schools} onSave={()=>{}} onDelete={()=>{}} />}
-          {activeTab === 'users' && <UserManagement users={MOCK_USERS} schools={schools} classes={classes} onSave={()=>{}} onDelete={()=>{}} />}
+          {activeTab === 'users' && <UserManagement users={users} schools={schools} classes={classes} onSave={()=>{}} onDelete={()=>{}} />}
+          {activeTab === 'classes' && (
+            <ClassManagement 
+              classes={classes} 
+              schools={schools}
+              teachers={users.filter(u => u.role === UserRole.TEACHER)}
+              onSave={handleSaveClass}
+              onDelete={handleDeleteClass}
+            />
+          )}
           {activeTab === 'billing' && <AIBillingModule />}
           {activeTab === 'settings' && <SettingsModule user={user} onPasswordChange={handlePasswordChange} />}
         </>

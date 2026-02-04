@@ -2,7 +2,6 @@
 import { GoogleGenAI, Type } from "@google/genai";
 
 export const generateQuestionWithAI = async (subject: string, topic: string) => {
-  // FIX: Use process.env.API_KEY as per the coding guidelines, which resolves the 'import.meta.env' error.
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
   const response = await ai.models.generateContent({
     model: 'gemini-3-flash-preview',
@@ -35,7 +34,6 @@ export const generateQuestionWithAI = async (subject: string, topic: string) => 
 };
 
 export const parseSaebItemsFromFile = async (base64Data: string, mimeType: string) => {
-  // FIX: Use process.env.API_KEY as per the coding guidelines, which resolves the 'import.meta.env' error.
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
   const response = await ai.models.generateContent({
     model: 'gemini-3-flash-preview',
@@ -96,7 +94,6 @@ export const parseSaebItemsFromFile = async (base64Data: string, mimeType: strin
 };
 
 export const parseLessonPlanFromFile = async (base64Data: string, mimeType: string) => {
-  // FIX: Use process.env.API_KEY as per the coding guidelines, which resolves the 'import.meta.env' error.
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
   const response = await ai.models.generateContent({
     model: 'gemini-3-flash-preview',
@@ -136,7 +133,6 @@ export const parseLessonPlanFromFile = async (base64Data: string, mimeType: stri
 };
 
 export const analyzeExamResultsWithAI = async (stats: any, role: string) => {
-  // FIX: Use process.env.API_KEY as per the coding guidelines, which resolves the 'import.meta.env' error.
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
   const prompt = `Atue como um Consultor Estatístico e Pedagógico Sênior especializado em TRI. 
   Analise os seguintes dados de desempenho: ${JSON.stringify(stats)}. 
@@ -156,7 +152,6 @@ export const analyzeExamResultsWithAI = async (stats: any, role: string) => {
 };
 
 export const generateSyllabusWithAI = async (details: { grade: string; discipline: string; topics: string; type: 'aula' | 'curso' }) => {
-  // FIX: Use process.env.API_KEY as per the coding guidelines, which resolves the 'import.meta.env' error.
   const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
   const prompt = `Você é um especialista pedagógico sênior. Crie um ${details.type === 'aula' ? 'plano de aula detalhado' : 'ementa de curso concisa'} para a disciplina de ${details.discipline}, voltado para alunos de ${details.grade}. Os tópicos centrais são: ${details.topics}. A resposta DEVE seguir o esquema JSON fornecido.`;

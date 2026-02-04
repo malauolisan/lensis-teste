@@ -53,7 +53,6 @@ const DescriptorManagement: React.FC<DescriptorManagementProps> = ({ descriptors
     setNewDescription('');
   };
 
-  // Fixed Object.entries typing to prevent 'unknown' inference for items on line 57
   const filteredData = (Object.entries(descriptors) as [string, Descriptor[]][]).flatMap(([discipline, items]) => 
     items.map(item => ({ ...item, discipline }))
   ).filter(item => {
@@ -179,7 +178,7 @@ const DescriptorManagement: React.FC<DescriptorManagementProps> = ({ descriptors
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {filteredData.map((item, idx) => (
+        {filteredData.map((item) => (
           <div key={`${item.discipline}-${item.code}`} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm hover:border-blue-200 hover:shadow-md transition-all group flex flex-col justify-between">
             <div className="space-y-4">
               <div className="flex justify-between items-start">

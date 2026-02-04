@@ -38,6 +38,7 @@ const Layout: React.FC<LayoutProps> = ({ user, onLogout, children, activeTab, se
     { id: 'branding', label: 'Personalização', icon: Palette, roles: [UserRole.DIRECTOR] },
     { id: 'descriptors', label: 'Diretrizes', icon: Bookmark, roles: [UserRole.DIRECTOR, UserRole.SYSTEM_DIRECTOR] },
     { id: 'users', label: 'Pessoas', icon: Users, roles: [UserRole.DIRECTOR, UserRole.SYSTEM_DIRECTOR] },
+    { id: 'classes', label: 'Turmas', icon: Users, roles: [UserRole.DIRECTOR, UserRole.SYSTEM_DIRECTOR] },
     { id: 'schools', label: 'Instituições', icon: Building2, roles: [UserRole.SYSTEM_DIRECTOR] },
     { id: 'billing', label: 'Financeiro IA', icon: Coins, roles: [UserRole.SYSTEM_DIRECTOR] },
     { id: 'settings', label: 'Configurações', icon: Settings, roles: [UserRole.STUDENT, UserRole.TEACHER, UserRole.DIRECTOR, UserRole.SYSTEM_DIRECTOR] },

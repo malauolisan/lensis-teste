@@ -1,13 +1,14 @@
+// FIX: Add a triple-slash directive to include Vite's client types, which resolves the TypeScript error for 'import.meta.env'.
+/// <reference types="vite/client" />
 
 import { createClient } from '@supabase/supabase-js';
 
-// As variáveis de ambiente agora são injetadas no momento do build pelo Vite.
-// Isso funciona tanto localmente (com .env) quanto no Cloud Build (com Secret Manager).
-const supabaseUrl = process.env.VITE_SUPABASE_URL || '';
-const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || '';
+// Vite exposes env variables prefixed with VITE_ on the import.meta.env object.
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
 if (!supabaseUrl || !supabaseAnonKey) {
-  console.warn("Supabase URL or Anon Key is missing. Please check your environment variables.");
+  console.error("Supabase URL or Anon Key is missing. Ensure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set in your environment variables (.env file for local development).");
 }
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);

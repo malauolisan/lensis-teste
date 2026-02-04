@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { Class, School, GradeLevel, Shift, User, UserRole } from '../types';
+import { Class, School, GradeLevel, Shift, User } from '../types';
 import { GRADE_LEVELS, SHIFTS } from '../constants';
 import { Plus, Search, Users, Trash2, Edit3, X, Save, Clock, BookOpen, Building2 } from 'lucide-react';
 
@@ -26,16 +26,19 @@ const ClassManagement: React.FC<ClassManagementProps> = ({ classes, schools, tea
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !schoolId) return;
+    if (!name || !schoolId) {
+        alert('Nome da turma e escola são obrigatórios.');
+        return;
+    }
 
     onSave({
-      id: editingId || Math.random().toString(36).substr(2, 9),
+      id: editingId || `class-${Date.now()}`,
       name,
       schoolId,
       grade,
       shift,
       teacherIds,
-      studentIds: [] // Students are managed in UserManagement
+      studentIds: editingId ? classes.find(c => c.id === editingId)?.studentIds || [] : []
     });
 
     resetForm();
@@ -60,11 +63,19 @@ const ClassManagement: React.FC<ClassManagementProps> = ({ classes, schools, tea
     setTeacherIds(cls.teacherIds);
     setIsAdding(true);
   };
+  
+  const handleDelete = (id: string) => {
+    if (window.confirm('Tem certeza que deseja excluir esta turma? Esta ação não pode ser desfeita.')) {
+        onDelete(id);
+    }
+  }
 
   const filtered = classes.filter(c => 
     c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     schools.find(s => s.id === c.schoolId)?.name.toLowerCase().includes(searchTerm.toLowerCase())
   );
+  
+  const availableTeachers = teachers.filter(t => t.schoolIds?.includes(schoolId));
 
   return (
     <div className="space-y-6">
@@ -75,7 +86,7 @@ const ClassManagement: React.FC<ClassManagementProps> = ({ classes, schools, tea
         </div>
         {!isAdding && (
           <button 
-            onClick={() => setIsAdding(true)}
+            onClick={() => { setEditingId(null); setIsAdding(true); resetForm(); }}
             className="flex items-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg transition-all"
           >
             <Plus className="w-5 h-5" /> Abrir Turma
@@ -97,14 +108,14 @@ const ClassManagement: React.FC<ClassManagementProps> = ({ classes, schools, tea
                 <label className="text-xs font-black text-slate-500 uppercase">Nome da Turma</label>
                 <input 
                   className="w-full p-3.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold"
-                  value={name} onChange={e => setName(e.target.value)} placeholder="Ex: Turma 302"
+                  value={name} onChange={e => setName(e.target.value)} placeholder="Ex: Turma 302" required
                 />
               </div>
               <div className="space-y-2">
                 <label className="text-xs font-black text-slate-500 uppercase">Escola</label>
                 <select 
                   className="w-full p-3.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 font-bold bg-white"
-                  value={schoolId} onChange={e => setSchoolId(e.target.value)}
+                  value={schoolId} onChange={e => setSchoolId(e.target.value)} required
                 >
                   <option value="">Selecione...</option>
                   {schools.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
@@ -133,7 +144,7 @@ const ClassManagement: React.FC<ClassManagementProps> = ({ classes, schools, tea
             <div className="space-y-2">
               <label className="text-xs font-black text-slate-500 uppercase">Professores Responsáveis</label>
               <div className="flex flex-wrap gap-2 p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                {teachers.filter(t => t.schoolId === schoolId || !schoolId).map(teacher => (
+                {availableTeachers.length > 0 ? availableTeachers.map(teacher => (
                   <label key={teacher.id} className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-slate-200 cursor-pointer hover:border-indigo-300 transition-colors">
                     <input 
                       type="checkbox" 
@@ -146,8 +157,9 @@ const ClassManagement: React.FC<ClassManagementProps> = ({ classes, schools, tea
                     />
                     <span className="text-sm font-bold text-slate-700">{teacher.name}</span>
                   </label>
-                ))}
-                {teachers.length === 0 && <p className="text-slate-400 text-sm">Nenhum professor cadastrado.</p>}
+                )) : (
+                    <p className="text-slate-400 text-sm italic p-2">{schoolId ? 'Nenhum professor vinculado a esta escola.' : 'Selecione uma escola para ver os professores.'}</p>
+                )}
               </div>
             </div>
 
@@ -181,7 +193,7 @@ const ClassManagement: React.FC<ClassManagementProps> = ({ classes, schools, tea
               </div>
               <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                 <button onClick={() => handleEdit(cls)} className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg"><Edit3 className="w-4 h-4"/></button>
-                <button onClick={() => onDelete(cls.id)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4"/></button>
+                <button onClick={() => handleDelete(cls.id)} className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg"><Trash2 className="w-4 h-4"/></button>
               </div>
             </div>
             
@@ -192,7 +204,7 @@ const ClassManagement: React.FC<ClassManagementProps> = ({ classes, schools, tea
                 <div className="flex items-center gap-2 text-slate-400 text-xs font-bold uppercase tracking-wider">
                   <Building2 className="w-3.5 h-3.5" /> Escola
                 </div>
-                <p className="text-sm font-bold text-slate-700">{schools.find(s => s.id === cls.schoolId)?.name || 'N/A'}</p>
+                <p className="text-sm font-bold text-slate-700 truncate">{schools.find(s => s.id === cls.schoolId)?.name || 'N/A'}</p>
               </div>
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-slate-400 text-xs font-bold uppercase tracking-wider">
@@ -215,6 +227,9 @@ const ClassManagement: React.FC<ClassManagementProps> = ({ classes, schools, tea
             </div>
           </div>
         ))}
+         {filtered.length === 0 && (
+             <p className="text-center text-slate-500 font-bold col-span-full py-10">Nenhuma turma encontrada.</p>
+         )}
       </div>
     </div>
   );

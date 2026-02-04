@@ -1,0 +1,7 @@
+# Configuração de redirecionamento para Single Page Applications (SPA)
+# Esta regra é compatível com Cloudflare Pages e garante que o roteamento do React funcione.
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
